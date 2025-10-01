@@ -8,6 +8,9 @@ import { z } from "zod/v3";
 import type { Chat } from "./server";
 import { getCurrentAgent } from "agents";
 import { scheduleSchema } from "agents/schedule";
+import { generateDemoDatasets, getDemoDataset, getDemoDatasetList } from "./lib/demo-data";
+import { parseCSVData, parseManualInput } from "./lib/parsers";
+import type { Transaction, AnalysisResult } from "./types";
 
 /**
  * Weather information tool that requires human confirmation
@@ -91,6 +94,71 @@ const getScheduledTasks = tool({
  * Tool to cancel a scheduled task by its ID
  * This executes automatically without requiring human confirmation
  */
+/**
+ * Load demo transaction data for analysis
+ * This tool provides sample datasets with known anomaly patterns
+ */
+const loadDemoData = tool({
+  description: "Load demo transaction data for testing anomaly detection",
+  inputSchema: z.object({
+    datasetName: z.string().optional().describe("Name of the demo dataset (basic, advanced, mixed, retail, business) or 'list' to see available options")
+  }),
+  execute: async ({ datasetName }) => {
+    try {
+      if (!datasetName || datasetName === 'list') {
+        const datasets = getDemoDatasetList();
+        return {
+          type: 'dataset_list',
+          message: 'Available demo datasets:',
+          datasets: datasets.map(d => ({
+            name: d.name,
+            description: d.description,
+            transactionCount: d.totalTransactions
+          }))
+        };
+      }
+
+      const dataset = getDemoDataset(datasetName);
+      if (!dataset) {
+        return {
+          type: 'error',
+          message: `Dataset "${datasetName}" not found. Available options: ${getDemoDatasetList().map(d => d.name).join(', ')}`
+        };
+      }
+
+      return {
+        type: 'demo_data_loaded',
+        message: `Loaded ${dataset.name}: ${dataset.description}`,
+        dataset: {
+          name: dataset.name,
+          description: dataset.description,
+          transactionCount: dataset.transactions.length,
+          expectedAnomalies: dataset.expectedAnomalies,
+          transactions: dataset.transactions
+        }
+      };
+    } catch (error) {
+      return {
+        type: 'error',
+        message: `Failed to load demo data: ${error}`
+      };
+    }
+  }
+});
+
+/**
+ * Analyze uploaded transaction data
+ * This tool processes CSV data or manual transaction input
+ */
+const analyzeTransactions = tool({
+  description: "Analyze transaction data for anomalies - accepts CSV data or manual transaction entries",
+  inputSchema: z.object({
+    data: z.string().describe("Transaction data as CSV format or individual transaction lines"),
+    analysisType: z.enum(['upload', 'manual', 'demo']).optional().describe("Type of data being analyzed")
+  })
+  // No execute function - requires human confirmation for data processing
+});
+
 const cancelScheduledTask = tool({
   description: "Cancel a scheduled task using its ID",
   inputSchema: z.object({
@@ -109,15 +177,17 @@ const cancelScheduledTask = tool({
 });
 
 /**
- * Export all available tools
- * These will be provided to the AI model to describe available capabilities
+ * Export all tools for use in the chat agent
+ * This satisfies the ToolSet interface required by the AI SDK
  */
 export const tools = {
   getWeatherInformation,
   getLocalTime,
   scheduleTask,
   getScheduledTasks,
-  cancelScheduledTask
+  cancelScheduledTask,
+  loadDemoData,
+  analyzeTransactions
 } satisfies ToolSet;
 
 /**
@@ -125,9 +195,105 @@ export const tools = {
  * This object contains the actual logic for tools that need human approval
  * Each function here corresponds to a tool above that doesn't have an execute function
  */
+/**
+ * Execution handlers for tools that require human confirmation
+ * These functions are called when the user confirms a tool execution
+ */
 export const executions = {
-  getWeatherInformation: async ({ city }: { city: string }) => {
-    console.log(`Getting weather information for ${city}`);
-    return `The weather in ${city} is sunny`;
+  getWeatherInformation: async ({
+    city
+  }: {
+    city: string;
+  }) => {
+    // Mock weather data - replace with real API call
+    const weatherData = {
+      city,
+      temperature: "22°C",
+      condition: "Sunny",
+      humidity: "65%",
+      windSpeed: "10 km/h"
+    };
+    
+    return `Weather in ${city}: ${weatherData.temperature}, ${weatherData.condition}. Humidity: ${weatherData.humidity}, Wind: ${weatherData.windSpeed}`;
+  },
+  
+  analyzeTransactions: async ({
+    data,
+    analysisType = 'manual'
+  }: {
+    data: string;
+    analysisType?: 'upload' | 'manual' | 'demo';
+  }) => {
+    try {
+      // Parse the transaction data
+      let transactions: Transaction[] = [];
+      let parseResult;
+      
+      if (data.includes(',') && data.includes('\n')) {
+        // CSV format
+        parseResult = parseCSVData(data);
+        if (parseResult.success && parseResult.transactions) {
+          transactions = parseResult.transactions;
+        } else {
+          return {
+            type: 'parse_error',
+            message: `Failed to parse CSV data: ${parseResult.errors?.join(', ') || 'Unknown error'}`,
+            suggestions: [
+              'Check CSV format: Date,Merchant,Amount,Type',
+              'Try loading demo data instead',
+              'Enter transactions one line at a time'
+            ]
+          };
+        }
+      } else {
+        // Manual input format
+        parseResult = parseManualInput(data);
+        if (parseResult.success && parseResult.transactions) {
+          transactions = parseResult.transactions;
+        } else {
+          return {
+            type: 'parse_error',
+            message: `Failed to parse transaction data: ${parseResult.errors?.join(', ') || 'Unknown error'}`,
+            suggestions: [
+              'Use format: "2024-01-01 Coffee Shop $5.50"',
+              'Try CSV format with headers',
+              'Load demo data for testing'
+            ]
+          };
+        }
+      }
+      
+      if (transactions.length === 0) {
+        return {
+          type: 'no_data',
+          message: 'No valid transactions found in the provided data.',
+          suggestions: [
+            'Check your data format',
+            'Try loading demo data',
+            'Enter at least one transaction'
+          ]
+        };
+      }
+      
+      // For now, return parsed data - actual analysis will be done via API
+      return {
+        type: 'transactions_parsed',
+        message: `Successfully parsed ${transactions.length} transactions. Analysis will be performed next.`,
+        transactionCount: transactions.length,
+        transactions: transactions.slice(0, 5), // Show first 5 for preview
+        analysisType
+      };
+      
+    } catch (error) {
+      return {
+        type: 'error',
+        message: `Error processing transaction data: ${error}`,
+        suggestions: [
+          'Check your data format',
+          'Try using demo data',
+          'Contact support if problem persists'
+        ]
+      };
+    }
   }
 };
