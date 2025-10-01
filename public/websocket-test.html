@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+        }
+        .status.success { background-color: #d4edda; color: #155724; }
+        .status.error { background-color: #f8d7da; color: #721c24; }
+        .status.info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            border: none;
+            border-radius: 3px;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #6c757d; cursor: not-allowed; }
+        #messages {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        .message {
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 3px;
+        }
+        .message.user { background-color: #e3f2fd; }
+        .message.assistant { background-color: #f3e5f5; }
+        .message.system { background-color: #fff3e0; }
+    </style>
+</head>
+<body>
+    <h1>WebSocket Chat Test</h1>
+    
+    <div class="test-section">
+        <h2>1. Session Setup</h2>
+        <button id="create-session">Create Session</button>
+        <div id="session-status" class="status info">No session created yet</div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. WebSocket Connection</h2>
+        <button id="connect-ws" disabled>Connect WebSocket</button>
+        <button id="disconnect-ws" disabled>Disconnect WebSocket</button>
+        <div id="ws-status" class="status info">Not connected</div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Chat Interface</h2>
+        <div id="messages"></div>
+        <input type="text" id="message-input" placeholder="Type a message..." style="width: 70%; padding: 10px;">
+        <button id="send-message" disabled>Send</button>
+        <button id="send-typing" disabled>Test Typing</button>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Test Results</h2>
+        <div id="test-results"></div>
+    </div>
+
+    <script src="/websocket-chat.js"></script>
+    <script>
+        let sessionId = null;
+        let userId = 'test-user-' + Date.now();
+        let wsClient = null;
+
+        // DOM elements
+        const createSessionBtn = document.getElementById('create-session');
+        const connectWsBtn = document.getElementById('connect-ws');
+        const disconnectWsBtn = document.getElementById('disconnect-ws');
+        const sendMessageBtn = document.getElementById('send-message');
+        const sendTypingBtn = document.getElementById('send-typing');
+        const messageInput = document.getElementById('message-input');
+        const messagesDiv = document.getElementById('messages');
+        const sessionStatus = document.getElementById('session-status');
+        const wsStatus = document.getElementById('ws-status');
+        const testResults = document.getElementById('test-results');
+
+        // Utility functions
+        function updateStatus(element, message, type = 'info') {
+            element.className = `status ${type}`;
+            element.textContent = message;
+        }
+
+        function addMessage(role, content, type = 'message') {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.innerHTML = `<strong>${role}:</strong> ${content}`;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function addTestResult(message, success = true) {
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `status ${success ? 'success' : 'error'}`;
+            resultDiv.textContent = message;
+            testResults.appendChild(resultDiv);
+        }
+
+        // Step 1: Create session
+        createSessionBtn.addEventListener('click', async () => {
+            try {
+                updateStatus(sessionStatus, 'Creating session...', 'info');
+                
+                const transactions = [
+                    { date: '2023-08-01', merchant: 'Test Store', amount: 100, type: 'Debit' },
+                    { date: '2023-08-01', merchant: 'Test Store', amount: 100, type: 'Debit' }
+                ];
+
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ transactions, userId })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                sessionId = result.sessionId;
+                
+                updateStatus(sessionStatus, `Session created: ${sessionId}`, 'success');
+                connectWsBtn.disabled = false;
+                createSessionBtn.disabled = true;
+                
+                addTestResult('✅ Session creation successful');
+                
+            } catch (error) {
+                updateStatus(sessionStatus, `Error: ${error.message}`, 'error');
+                addTestResult('❌ Session creation failed: ' + error.message, false);
+            }
+        });
+
+        // Step 2: Connect WebSocket
+        connectWsBtn.addEventListener('click', () => {
+            try {
+                updateStatus(wsStatus, 'Connecting...', 'info');
+                
+                wsClient = new WebSocketChatClient(sessionId, userId);
+                
+                wsClient.onConnect = () => {
+                    updateStatus(wsStatus, 'Connected', 'success');
+                    connectWsBtn.disabled = true;
+                    disconnectWsBtn.disabled = false;
+                    sendMessageBtn.disabled = false;
+                    sendTypingBtn.disabled = false;
+                    addMessage('system', 'WebSocket connected');
+                    addTestResult('✅ WebSocket connection successful');
+                };
+
+                wsClient.onDisconnect = () => {
+                    updateStatus(wsStatus, 'Disconnected', 'error');
+                    connectWsBtn.disabled = false;
+                    disconnectWsBtn.disabled = true;
+                    sendMessageBtn.disabled = true;
+                    sendTypingBtn.disabled = true;
+                    addMessage('system', 'WebSocket disconnected');
+                };
+
+                wsClient.onMessage = (message) => {
+                    addMessage(message.role, message.content);
+                    addTestResult('✅ Message received via WebSocket');
+                };
+
+                wsClient.onTyping = (data) => {
+                    if (data.isTyping) {
+                        addMessage('system', `${data.userId} is typing...`);
+                    }
+                    addTestResult('✅ Typing indicator received');
+                };
+
+                wsClient.onError = (error) => {
+                    updateStatus(wsStatus, `Error: ${error.message}`, 'error');
+                    addTestResult('❌ WebSocket error: ' + error.message, false);
+                };
+
+            } catch (error) {
+                updateStatus(wsStatus, `Error: ${error.message}`, 'error');
+                addTestResult('❌ WebSocket connection failed: ' + error.message, false);
+            }
+        });
+
+        // Disconnect WebSocket
+        disconnectWsBtn.addEventListener('click', () => {
+            if (wsClient) {
+                wsClient.disconnect();
+                wsClient = null;
+            }
+        });
+
+        // Send message
+        sendMessageBtn.addEventListener('click', () => {
+            const message = messageInput.value.trim();
+            if (message && wsClient) {
+                addMessage('user', message);
+                wsClient.sendMessage(message);
+                messageInput.value = '';
+                addTestResult('✅ Message sent via WebSocket');
+            }
+        });
+
+        // Send typing indicator
+        sendTypingBtn.addEventListener('click', () => {
+            if (wsClient) {
+                wsClient.startTyping();
+                setTimeout(() => wsClient.stopTyping(), 2000);
+                addTestResult('✅ Typing indicator sent');
+            }
+        });
+
+        // Enter key to send message
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessageBtn.click();
+            }
+        });
+
+        // Auto-run tests
+        window.addEventListener('load', () => {
+            addMessage('system', 'WebSocket Chat Test Page Loaded');
+            addMessage('system', 'Click "Create Session" to start testing');
+        });
+    </script>
+</body>
+</html>

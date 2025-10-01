@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cloudflare AI Fintech Anomaly Detector</title>
+    <meta
+      name="descript      <!-- Error Modal -->
+      <div id="error-modal" class="modal hidden">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>Error</h3>
+            <button id="close-error" class="close-button">×</button>
+          </div>
+          <div class="modal-body">
+            <p id="error-message">An error occurred.</p>
+          </div>
+          <div class="modal-footer">
+            <button id="error-ok" class="button primary">OK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback Modal -->
+      <div id="feedback-modal" class="modal hidden">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3 id="feedback-modal-title">Provide Feedback</h3>
+            <button id="close-feedback" class="close-button">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="feedback-transaction-info" style="background: #f9fafb; border-radius: 6px; padding: 1rem; margin-bottom: 1rem;"></div>
+            <div id="feedback-type-info" style="margin-bottom: 1rem;"></div>
+            <label for="feedback-explanation" style="display: block; margin-bottom: 0.5rem; font-weight: 500;">
+              Explanation (optional):
+            </label>
+            <textarea 
+              id="feedback-explanation" 
+              placeholder="Why do you think this is correct/incorrect? (e.g., 'This is my monthly subscription payment')"
+              style="width: 100%; min-height: 80px; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 4px; font-family: inherit; resize: vertical;"
+            ></textarea>
+          </div>
+          <div class="modal-footer">
+            <button id="feedback-cancel" class="button secondary">Cancel</button>
+            <button id="feedback-submit" class="button primary">Submit Feedback</button>
+          </div>
+        </div>
+      </div>ent="AI-powered transaction anomaly detection with real-time analysis"
+    />
+    <link rel="stylesheet" href="/fintech-styles.css" />
+    <link rel="icon" href="/favicon.ico" />
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="header-content">
+          <div class="logo-section">
+            <div class="logo-icon">🔍</div>
+            <h1>Fintech Anomaly Detector</h1>
+          </div>
+          <div class="header-actions">
+            <button
+              id="theme-toggle"
+              class="icon-button"
+              aria-label="Toggle theme"
+            >
+              <span class="theme-icon">🌙</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- Tab Navigation -->
+        <div class="tab-navigation" style="margin-bottom: 1rem;">
+          <div class="tab-list" style="border-bottom: 2px solid #e5e7eb; display: flex; gap: 0;">
+            <button 
+              id="analysis-tab" 
+              class="tab-button active" 
+              style="padding: 0.75rem 1.5rem; border: none; background: none; border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; cursor: pointer;"
+            >
+              Transaction Analysis
+            </button>
+            <button 
+              id="feedback-tab" 
+              class="tab-button" 
+              style="padding: 0.75rem 1.5rem; border: none; background: none; border-bottom: 2px solid transparent; color: #6b7280; font-weight: 500; cursor: pointer;"
+            >
+              Feedback & Learning
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Panels -->
+        <div id="analysis-panel" class="tab-panel">
+          <!-- Analysis Content -->
+          <div class="chat-container" id="fallback-chat">
+          <div class="chat-header">
+            <h2>Transaction Analysis Chat</h2>
+            <div class="chat-status">
+              <div
+                id="connection-status"
+                class="connection-status disconnected"
+              >
+                Disconnected
+              </div>
+              <button id="clear-chat" class="clear-button">
+                Clear History
+              </button>
+            </div>
+          </div>
+
+          <div id="chat-messages" class="chat-messages">
+            <div class="welcome-message">
+              <div class="welcome-icon">🤖</div>
+              <h3>Welcome to AI Transaction Analysis</h3>
+              <p>
+                Upload transaction data or use demo data to get started with
+                anomaly detection.
+              </p>
+              <div class="feature-list">
+                <div class="feature-item">
+                  <span class="feature-icon">📊</span>
+                  <span>Real-time anomaly detection</span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-icon">💬</span>
+                  <span>AI-powered explanations</span>
+                </div>
+                <div class="feature-item">
+                  <span class="feature-icon">📁</span>
+                  <span>CSV file upload support</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            id="typing-indicator"
+            class="typing-indicator"
+            style="display: none"
+          >
+            AI is typing...
+          </div>
+        </div>
+
+        <!-- File Upload Area -->
+        <div class="upload-section">
+          <div class="upload-header">
+            <button id="toggle-upload" class="toggle-upload-btn">
+              <span class="toggle-icon">📁</span>
+              <span>Upload Data</span>
+              <span class="chevron">▼</span>
+            </button>
+          </div>
+          <div id="upload-content" class="upload-content">
+            <div id="file-drop-zone" class="file-drop-zone">
+              <div class="drop-zone-content">
+                <div class="upload-icon">📁</div>
+                <p class="drop-text">Drop CSV files or click to browse</p>
+                <input type="file" id="file-input" accept=".csv" hidden />
+              </div>
+            </div>
+
+            <!-- Demo Data Buttons -->
+            <div class="demo-data-section">
+              <h3>Try Demo Data</h3>
+              <p class="demo-intro">Explore different fraud patterns with our realistic datasets. Each contains actual anomaly patterns used by financial institutions.</p>
+              
+              <!-- Demo Data Categories -->
+              <div class="demo-categories">
+                <div class="demo-category">
+                  <h4>Beginner Friendly</h4>
+                  <div class="demo-buttons">
+                    <button
+                      id="demo-basic"
+                      class="demo-button"
+                      data-dataset="basic"
+                      data-complexity="beginner"
+                    >
+                      <span class="demo-icon">📋</span>
+                      <div class="demo-info">
+                        <span class="demo-title">Basic Examples</span>
+                        <span class="demo-desc">17 transactions • 2 simple fraud patterns</span>
+                        <span class="demo-details">Perfect for first-time users. Shows duplicate charges and suspicious high-value purchases.</span>
+                      </div>
+                      <span class="demo-badge beginner">Beginner</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="demo-category">
+                  <h4>Advanced Patterns</h4>
+                  <div class="demo-buttons">
+                    <button
+                      id="demo-advanced"
+                      class="demo-button"
+                      data-dataset="advanced"
+                      data-complexity="advanced"
+                    >
+                      <span class="demo-icon">🔬</span>
+                      <div class="demo-info">
+                        <span class="demo-title">Complex Patterns</span>
+                        <span class="demo-desc">75 transactions • 6 advanced fraud types</span>
+                        <span class="demo-details">Business professional spending with complex fraud schemes and timing attacks.</span>
+                      </div>
+                      <span class="demo-badge advanced">Advanced</span>
+                    </button>
+                    
+                    <button
+                      id="demo-travel"
+                      class="demo-button"
+                      data-dataset="travel"
+                      data-complexity="advanced"
+                    >
+                      <span class="demo-icon">✈️</span>
+                      <div class="demo-info">
+                        <span class="demo-title">Travel Fraud</span>
+                        <span class="demo-desc">23 transactions • Impossible travel patterns</span>
+                        <span class="demo-details">Location-based fraud detection with transactions across multiple countries.</span>
+                      </div>
+                      <span class="demo-badge advanced">Advanced</span>
+                    </button>
+                    
+                    <button
+                      id="demo-ecommerce"
+                      class="demo-button"
+                      data-dataset="ecommerce"
+                      data-complexity="advanced"
+                    >
+                      <span class="demo-icon">�</span>
+                      <div class="demo-info">
+                        <span class="demo-title">E-commerce Fraud</span>
+                        <span class="demo-desc">14 transactions • Card testing patterns</span>
+                        <span class="demo-details">Online shopping fraud with rapid-fire card testing and high-value purchases.</span>
+                      </div>
+                      <span class="demo-badge advanced">Advanced</span>
+                    </button>
+                    
+                    <button
+                      id="demo-subscription"
+                      class="demo-button"
+                      data-dataset="subscription"
+                      data-complexity="advanced"
+                    >
+                      <span class="demo-icon">🔄</span>
+                      <div class="demo-info">
+                        <span class="demo-title">Subscription Fraud</span>
+                        <span class="demo-desc">22 transactions • Recurring payment abuse</span>
+                        <span class="demo-details">Subscription-based fraud with duplicate charges and unauthorized services.</span>
+                      </div>
+                      <span class="demo-badge advanced">Advanced</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="demo-category">
+                  <h4>Mixed Scenarios</h4>
+                  <div class="demo-buttons">
+                    <button
+                      id="demo-mixed"
+                      class="demo-button"
+                      data-dataset="mixed"
+                      data-complexity="intermediate"
+                    >
+                      <span class="demo-icon">🌐</span>
+                      <div class="demo-info">
+                        <span class="demo-title">Real-world Simulation</span>
+                        <span class="demo-desc">100 transactions • Mixed fraud scenarios</span>
+                        <span class="demo-details">Comprehensive dataset combining multiple fraud types in realistic patterns.</span>
+                      </div>
+                      <span class="demo-badge intermediate">Intermediate</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Demo Controls -->
+              <div class="demo-controls">
+                <button id="guided-tour-btn" class="guided-tour-btn">
+                  <span class="tour-icon">🎯</span>
+                  <span>Start Guided Tour</span>
+                </button>
+                <button id="reset-demo-btn" class="reset-demo-btn">
+                  <span class="reset-icon">🔄</span>
+                  <span>Reset Demo Data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Input -->
+          <div class="chat-input-section">
+            <div class="input-container">
+              <textarea
+                id="chat-input"
+                placeholder="Ask about transactions or paste CSV data..."
+                rows="2"
+              ></textarea>
+              <button id="send-button" class="send-button" disabled>
+                <span class="send-icon">➤</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Loading Overlay -->
+      <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loading-content">
+          <div class="loading-spinner"></div>
+          <p id="loading-text">Analyzing transactions...</p>
+        </div>
+        </div>
+        <!-- End of Analysis Panel -->
+
+        <!-- Feedback Panel -->
+        <div id="feedback-panel" class="tab-panel" style="display: none;">
+          <div style="padding: 2rem;">
+            <h2 style="margin-bottom: 1.5rem; color: #1f2937; font-size: 1.5rem; font-weight: 600;">Feedback & Learning Dashboard</h2>
+            
+            <!-- Feedback Statistics -->
+            <div id="feedback-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+              <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem;">
+                <div style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Total Feedback</div>
+                <div id="total-feedback" style="font-size: 1.5rem; font-weight: 600; color: #1f2937;">0</div>
+              </div>
+              <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 1rem;">
+                <div style="font-size: 0.875rem; color: #0369a1; margin-bottom: 0.5rem;">Correct Predictions</div>
+                <div id="correct-feedback" style="font-size: 1.5rem; font-weight: 600; color: #059669;">0</div>
+              </div>
+              <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 1rem;">
+                <div style="font-size: 0.875rem; color: #dc2626; margin-bottom: 0.5rem;">Incorrect Predictions</div>
+                <div id="incorrect-feedback" style="font-size: 1.5rem; font-weight: 600; color: #dc2626;">0</div>
+              </div>
+              <div style="background: #fffbeb; border: 1px solid #fed7aa; border-radius: 8px; padding: 1rem;">
+                <div style="font-size: 0.875rem; color: #d97706; margin-bottom: 0.5rem;">Uncertain</div>
+                <div id="uncertain-feedback" style="font-size: 1.5rem; font-weight: 600; color: #d97706;">0</div>
+              </div>
+            </div>
+
+            <!-- Feedback History -->
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.5rem;">
+              <h3 style="margin-bottom: 1rem; color: #1f2937; font-size: 1.125rem; font-weight: 600;">Recent Feedback</h3>
+              <div id="feedback-history" style="margin-top: 1rem;">
+                <div style="text-align: center; color: #6b7280; padding: 2rem;">
+                  No feedback submitted yet. Analyze some transactions to start providing feedback!
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Modal -->
+      <div id="error-modal" class="modal hidden">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>Error</h3>
+            <button id="close-error" class="close-button">×</button>
+          </div>
+          <div class="modal-body">
+            <p id="error-message"></p>
+          </div>
+          <div class="modal-footer">
+            <button id="error-ok" class="button primary">OK</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guided Tour Modal -->
+      <div id="guided-tour-modal" class="modal hidden">
+        <div class="modal-content tour-modal">
+          <div class="modal-header">
+            <h3 id="tour-title">Guided Tour</h3>
+            <button id="close-tour" class="close-button">×</button>
+          </div>
+          <div class="modal-body">
+            <div id="tour-content">
+              <div class="tour-step" id="tour-step-0">
+                <div class="tour-icon">🎯</div>
+                <h4>Welcome to AI Fraud Detection</h4>
+                <p>This guided tour will show you how our AI-powered anomaly detection works with real transaction data.</p>
+                <ul>
+                  <li>📊 Real-time fraud pattern recognition</li>
+                  <li>🤖 AI-powered explanations</li>
+                  <li>📈 Confidence scoring</li>
+                  <li>💬 Interactive feedback collection</li>
+                </ul>
+                <p><strong>Let's start with a simple example...</strong></p>
+              </div>
+              
+              <div class="tour-step hidden" id="tour-step-1">
+                <div class="tour-icon">📋</div>
+                <h4>Step 1: Loading Demo Data</h4>
+                <p>We'll start with the <strong>Basic Examples</strong> dataset containing 17 everyday transactions with 2 clear fraud patterns.</p>
+                <div class="tour-highlight">
+                  <p><strong>What you'll see:</strong></p>
+                  <ul>
+                    <li>Normal purchases: coffee, gas, groceries</li>
+                    <li>Duplicate charge fraud pattern</li>
+                    <li>Suspicious high-value purchase</li>
+                  </ul>
+                </div>
+              </div>
+              
+              <div class="tour-step hidden" id="tour-step-2">
+                <div class="tour-icon">🔍</div>
+                <h4>Step 2: AI Analysis</h4>
+                <p>Watch as our AI analyzes the transactions in real-time, identifying anomalies and calculating confidence scores.</p>
+                <div class="tour-highlight">
+                  <p><strong>The AI will detect:</strong></p>
+                  <ul>
+                    <li>Duplicate transactions on the same day</li>
+                    <li>Amounts that deviate from normal spending</li>
+                    <li>Suspicious merchant patterns</li>
+                  </ul>
+                </div>
+              </div>
+              
+              <div class="tour-step hidden" id="tour-step-3">
+                <div class="tour-icon">📊</div>
+                <h4>Step 3: Understanding Results</h4>
+                <p>The analysis will show flagged transactions with detailed explanations and confidence percentages.</p>
+                <div class="tour-highlight">
+                  <p><strong>You'll learn:</strong></p>
+                  <ul>
+                    <li>How to read confidence scores</li>
+                    <li>What each anomaly type means</li>
+                    <li>When AI flags are most reliable</li>
+                  </ul>
+                </div>
+              </div>
+              
+              <div class="tour-step hidden" id="tour-step-4">
+                <div class="tour-icon">💬</div>
+                <h4>Step 4: Providing Feedback</h4>
+                <p>Help train the AI by marking whether the flagged transactions are truly fraudulent or false positives.</p>
+                <div class="tour-highlight">
+                  <p><strong>Feedback options:</strong></p>
+                  <ul>
+                    <li>✓ Correct - AI was right</li>
+                    <li>✗ Wrong - False positive</li>
+                    <li>? Unsure - Need more information</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="tour-prev" class="button secondary">Previous</button>
+            <button id="tour-next" class="button primary">Next</button>
+            <button id="tour-start" class="button primary hidden">Start Demo</button>
+            <button id="tour-skip" class="button secondary">Skip Tour</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/websocket-chat.js"></script>
+    <script src="/fintech-app.js"></script>
+    <script>
+      // Tab functionality
+      document.addEventListener('DOMContentLoaded', function() {
+        const analysisTab = document.getElementById('analysis-tab');
+        const feedbackTab = document.getElementById('feedback-tab');
+        const analysisPanel = document.getElementById('analysis-panel');
+        const feedbackPanel = document.getElementById('feedback-panel');
+
+        function showAnalysisTab() {
+          analysisTab.style.borderBottom = '2px solid #2563eb';
+          analysisTab.style.color = '#2563eb';
+          feedbackTab.style.borderBottom = '2px solid transparent';
+          feedbackTab.style.color = '#6b7280';
+          analysisPanel.style.display = 'block';
+          feedbackPanel.style.display = 'none';
+        }
+
+        function showFeedbackTab() {
+          feedbackTab.style.borderBottom = '2px solid #2563eb';
+          feedbackTab.style.color = '#2563eb';
+          analysisTab.style.borderBottom = '2px solid transparent';
+          analysisTab.style.color = '#6b7280';
+          feedbackPanel.style.display = 'block';
+          analysisPanel.style.display = 'none';
+        }
+
+        analysisTab.addEventListener('click', showAnalysisTab);
+        feedbackTab.addEventListener('click', showFeedbackTab);
+
+        // Initialize feedback storage
+        window.feedbackData = JSON.parse(localStorage.getItem('feedback-data')) || [];
+        updateFeedbackStats();
+        renderFeedbackHistory();
+      });
+
+      // Feedback functions
+      function updateFeedbackStats() {
+        const total = window.feedbackData.length;
+        const correct = window.feedbackData.filter(f => f.feedback === 'correct').length;
+        const incorrect = window.feedbackData.filter(f => f.feedback === 'incorrect').length;
+        const uncertain = window.feedbackData.filter(f => f.feedback === 'uncertain').length;
+
+        document.getElementById('total-feedback').textContent = total;
+        document.getElementById('correct-feedback').textContent = correct;
+        document.getElementById('incorrect-feedback').textContent = incorrect;
+        document.getElementById('uncertain-feedback').textContent = uncertain;
+      }
+
+      function renderFeedbackHistory() {
+        const container = document.getElementById('feedback-history');
+        if (window.feedbackData.length === 0) {
+          container.innerHTML = `
+            <div style="text-align: center; color: #6b7280; padding: 2rem;">
+              No feedback submitted yet. Analyze some transactions to start providing feedback!
+            </div>
+          `;
+          return;
+        }
+
+        const feedbackHtml = window.feedbackData.slice(-10).reverse().map(feedback => `
+          <div style="border: 1px solid #e5e7eb; border-radius: 6px; padding: 1rem; margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: between; align-items: start; margin-bottom: 0.5rem;">
+              <div style="font-weight: 600; color: #1f2937;">${feedback.merchant} - $${feedback.amount}</div>
+              <div style="font-size: 0.75rem; color: #6b7280;">${new Date(feedback.timestamp).toLocaleDateString()}</div>
+            </div>
+            <div style="margin-bottom: 0.5rem;">
+              <span style="font-size: 0.875rem; color: #6b7280;">Feedback: </span>
+              <span style="color: ${feedback.feedback === 'correct' ? '#059669' : feedback.feedback === 'incorrect' ? '#dc2626' : '#d97706'}; font-weight: 500;">
+                ${feedback.feedback === 'correct' ? '✓ Correct' : feedback.feedback === 'incorrect' ? '✗ Wrong' : '? Unsure'}
+              </span>
+            </div>
+            ${feedback.explanation ? `<div style="font-size: 0.875rem; color: #4b5563; font-style: italic;">"${feedback.explanation}"</div>` : ''}
+          </div>
+        `).join('');
+
+        container.innerHTML = feedbackHtml;
+      }
+
+      function addFeedback(transactionId, merchant, amount, feedback, explanation) {
+        const newFeedback = {
+          id: transactionId,
+          merchant: merchant,
+          amount: amount,
+          feedback: feedback,
+          explanation: explanation,
+          timestamp: new Date().toISOString()
+        };
+
+        window.feedbackData.push(newFeedback);
+        localStorage.setItem('feedback-data', JSON.stringify(window.feedbackData));
+        updateFeedbackStats();
+        renderFeedbackHistory();
+      }
+
+      // Feedback modal functionality
+      window.currentFeedbackData = null;
+
+      window.showFeedbackModal = function(transactionId, merchant, amount, feedbackType, anomalyType) {
+        window.currentFeedbackData = {
+          transactionId: transactionId,
+          merchant: merchant,
+          amount: amount,
+          feedbackType: feedbackType,
+          anomalyType: anomalyType
+        };
+
+        const modal = document.getElementById('feedback-modal');
+        const transactionInfo = document.getElementById('feedback-transaction-info');
+        const feedbackTypeInfo = document.getElementById('feedback-type-info');
+        const explanation = document.getElementById('feedback-explanation');
+
+        // Set transaction info
+        transactionInfo.innerHTML = `
+          <div style="font-weight: 600; color: #1f2937; margin-bottom: 0.25rem;">
+            ${merchant} - $${amount}
+          </div>
+          <div style="font-size: 0.875rem; color: #6b7280;">
+            ${anomalyType} anomaly detected
+          </div>
+        `;
+
+        // Set feedback type info
+        const feedbackColors = {
+          correct: { bg: '#ecfdf5', border: '#a7f3d0', text: '#065f46', label: '✓ Correct Detection' },
+          wrong: { bg: '#fef2f2', border: '#fecaca', text: '#991b1b', label: '✗ False Positive' },
+          unsure: { bg: '#fffbeb', border: '#fed7aa', text: '#92400e', label: '? Uncertain' }
+        };
+
+        const colorConfig = feedbackColors[feedbackType];
+        feedbackTypeInfo.innerHTML = `
+          <div style="background: ${colorConfig.bg}; border: 1px solid ${colorConfig.border}; border-radius: 4px; padding: 0.75rem;">
+            <div style="color: ${colorConfig.text}; font-weight: 600; margin-bottom: 0.25rem;">
+              Your feedback: ${colorConfig.label}
+            </div>
+            <div style="font-size: 0.875rem; color: #6b7280;">
+              ${feedbackType === 'correct' ? 'This anomaly detection was accurate' : 
+                feedbackType === 'wrong' ? 'This was incorrectly flagged as an anomaly' : 
+                'You are uncertain about this detection'}
+            </div>
+          </div>
+        `;
+
+        explanation.value = '';
+        modal.classList.remove('hidden');
+      };
+
+      window.hideFeedbackModal = function() {
+        document.getElementById('feedback-modal').classList.add('hidden');
+        window.currentFeedbackData = null;
+      };
+
+      window.submitFeedback = function() {
+        if (!window.currentFeedbackData) return;
+
+        const explanation = document.getElementById('feedback-explanation').value.trim();
+        const { transactionId, merchant, amount, feedbackType } = window.currentFeedbackData;
+
+        // Add feedback to storage
+        addFeedback(transactionId, merchant, amount, feedbackType, explanation);
+
+        // Update button states in the UI
+        const buttons = document.querySelectorAll(`[onclick*="${transactionId}"]`);
+        buttons.forEach(btn => {
+          btn.style.opacity = '0.6';
+          btn.disabled = true;
+          if (btn.textContent.toLowerCase().includes(feedbackType.split('')[0])) {
+            btn.style.background = feedbackType === 'correct' ? '#10b981' : 
+                                   feedbackType === 'wrong' ? '#ef4444' : '#f59e0b';
+            btn.style.color = 'white';
+            btn.innerHTML = btn.innerHTML + ' ✓';
+          }
+        });
+
+        // Show success message
+        const transactionElement = buttons[0]?.closest('.flagged-transaction-item');
+        if (transactionElement) {
+          const successMsg = document.createElement('div');
+          successMsg.style.cssText = 'background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 4px; padding: 0.5rem; margin-top: 0.5rem; color: #065f46; font-size: 0.875rem;';
+          successMsg.textContent = 'Feedback submitted successfully! Thank you for helping improve our AI.';
+          transactionElement.appendChild(successMsg);
+        }
+
+        hideFeedbackModal();
+      };
+
+      // Modal event listeners
+      document.addEventListener('DOMContentLoaded', function() {
+        // ... existing code ...
+
+        // Feedback modal events
+        document.getElementById('close-feedback').addEventListener('click', hideFeedbackModal);
+        document.getElementById('feedback-cancel').addEventListener('click', hideFeedbackModal);
+        document.getElementById('feedback-submit').addEventListener('click', submitFeedback);
+
+        // Close modal when clicking outside
+        document.getElementById('feedback-modal').addEventListener('click', function(e) {
+          if (e.target === this) hideFeedbackModal();
+        });
+      });
+    </script>
+  </body>
+</html>
