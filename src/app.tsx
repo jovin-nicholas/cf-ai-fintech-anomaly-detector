@@ -14,6 +14,9 @@ import { Toggle } from "@/components/toggle/Toggle";
 import { Textarea } from "@/components/textarea/Textarea";
 import { MemoizedMarkdown } from "@/components/memoized-markdown";
 import { ToolInvocationCard } from "@/components/tool-invocation-card/ToolInvocationCard";
+import { TransactionAnalysisDisplay } from "@/components/transaction-analysis/TransactionAnalysisDisplay";
+import { ConfidenceScore, AnomalyConfidenceCard } from "@/components/transaction-analysis/ConfidenceVisualization";
+import { exportTransactionsAsCSV, exportSummaryReport } from "@/components/transaction-analysis/ExportUtils";
 
 // Icon imports
 import {
@@ -29,7 +32,8 @@ import {
 // List of tools that require human confirmation
 // NOTE: this should match the tools that don't have execute functions in tools.ts
 const toolsRequiringConfirmation: (keyof typeof tools)[] = [
-  "getWeatherInformation"
+  "getWeatherInformation",
+  "analyzeTransactions"
 ];
 
 export default function Chat() {
@@ -41,6 +45,11 @@ export default function Chat() {
   const [showDebug, setShowDebug] = useState(false);
   const [textareaHeight, setTextareaHeight] = useState("auto");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Transaction analysis state
+  const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [showTransactionAnalysis, setShowTransactionAnalysis] = useState(false);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
